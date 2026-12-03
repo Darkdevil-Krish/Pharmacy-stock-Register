@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#123b5d">
+<title>Hospital Stock Register</title>
+<style>
+:root{--navy:#123b5d;--blue:#176b9b;--pale:#eaf3f8;--ink:#172b3a;--muted:#617383;--line:#d9e3ea;--green:#168451;--red:#c33d45;--bg:#f4f7fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#102f4a,#176b9b);color:white;padding:22px 18px}
+.wrap{max-width:1200px;margin:auto}header h1{margin:0;font-size:24px}header p{margin:6px 0 0;color:#dcecf6;font-size:13px}
+main{max-width:1200px;margin:18px auto;padding:0 14px 40px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:15px;box-shadow:0 3px 12px #18354a0a}
+.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;margin-top:5px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+button,.btn{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--blue);color:white}
+button.secondary{background:#e8eff4;color:var(--navy)}button:disabled{opacity:.45;cursor:not-allowed}
+.tab.active{background:var(--navy);color:white}
+.panel h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:160px}
+label{font-size:12px;font-weight:700;color:#40586a}
+input,select{width:100%;padding:10px;border:1px solid #cbd8e1;border-radius:8px;font:inherit;background:white;color:var(--ink)}
+input:focus,select:focus{outline:2px solid #9bc9e3;border-color:var(--blue)}
+.notice{padding:11px 13px;border-radius:9px;background:#fff7df;color:#705315;font-size:13px;margin:12px 0}
+.success{background:#e8f6ee;color:#17623c}
+.table-wrap{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;min-width:700px;font-size:13px}
+th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:#f0f5f8;color:#3d5566;position:sticky;top:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;border-radius:30px;padding:4px 8px;background:#eaf3f8;color:#235777;font-size:11px}
+.action-plus{background:var(--green)}.action-minus{background:var(--red)}
+.hidden{display:none!important}.search{max-width:360px}
+.empty{text-align:center;color:var(--muted);padding:25px}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
+@media(max-width:650px){.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}header h1{font-size:20px}.panel{padding:12px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Government Hospital – Stock Register</h1><p>Velur, Namakkal District · Digital medicine stock management</p></div></header>
+<main>
+  <section class="stats">
+    <div class="stat"><small>Medicine items</small><strong id="itemCount">0</strong></div>
+    <div class="stat"><small>Total available units</small><strong id="totalStock">0</strong></div>
+    <div class="stat"><small>Transactions recorded</small><strong id="txnCount">0</strong></div>
+  </section>
+  <nav class="tabs">
+    <button class="tab active" data-tab="stock">Stock list</button>
+    <button class="tab secondary" data-tab="opening">Opening balances</button>
+    <button class="tab secondary" data-tab="transaction">Daily entry (+ / −)</button>
+    <button class="tab secondary" data-tab="history">Transaction history</button>
+    <button class="tab secondary" data-tab="backup">Backup</button>
+  </nav>
+
+  <section id="stock" class="panel">
+    <h2>Current stock</h2>
+    <div class="row"><div class="field search"><label for="search">Search medicine</label><input id="search" placeholder="Type medicine name or code…"></div>
+    <div class="field" style="max-width:220px"><label for="categoryFilter">Register section</label><select id="categoryFilter"><option value="">All sections</option><option>General medicines</option><option>Liquid & semi-solid preparations</option><option>Psychiatric medicines</option><option>Cardiac & diabetes medicines</option></select></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Code</th><th>Medicine name</th><th>Section</th><th>Opening balance</th><th>Received (+)</th><th>Issued (−)</th><th>Available</th><th>Opening status</th></tr></thead><tbody id="stockBody"></tbody></table></div>
+    <p class="muted">Available stock = opening balance + total received − total issued.</p>
+  </section>
+
+  <section id="opening" class="panel hidden">
+    <h2>Set opening balances</h2>
+    <div class="notice">Enter each medicine’s opening balance once. After saving, that opening balance is locked and cannot be edited or deleted from this app. Use 0 if there is no opening stock.</div>
+    <div class="row"><div class="field"><label for="openingMedicine">Medicine</label><select id="openingMedicine"></select></div><div class="field" style="max-width:200px"><label for="openingQty">Opening quantity</label><input id="openingQty" type="number" min="0" step="1" placeholder="Enter quantity"></div><button id="saveOpening">Save & lock opening balance</button></div>
+    <div class="table-wrap"><table><thead><tr><th>Medicine</th><th>Opening balance</th><th>Status</th></tr></thead><tbody id="openingBody"></tbody></table></div>
+  </section>
+
+  <section id="transaction" class="panel hidden">
+    <h2>Daily stock transaction</h2>
+    <p class="muted">Record stock received or stock issued. The date and time are captured automatically.</p>
+    <div class="row">
+      <div class="field"><label for="txnMedicine">Medicine</label><select id="txnMedicine"></select></div>
+      <div class="field"><label for="txnType">Transaction type</label><select id="txnType"><option value="in">Stock received (+)</option><option value="out">Stock issued (−)</option></select></div>
+      <div class="field" style="max-width:170px"><label for="txnQty">Quantity</label><input id="txnQty" type="number" min="1" step="1" placeholder="Quantity"></div>
+      <div class="field"><label for="txnNote">Note / reference (optional)</label><input id="txnNote" maxlength="120" placeholder="e.g. ward issue / supply"></div>
+      <button id="saveTxn">Save transaction</button>
+    </div>
+    <div id="txnMessage" class="notice hidden"></div>
+  </section>
+
+  <section id="history" class="panel hidden">
+    <h2>Daily transaction history</h2>
+    <div class="row"><div class="field search"><label for="historySearch">Filter history</label><input id="historySearch" placeholder="Search medicine, type or note…"></div><div class="field" style="max-width:210px"><label for="historyDate">Date</label><input id="historyDate" type="date"></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Date & time</th><th>Medicine</th><th>Type</th><th>Quantity</th><th>Note</th><th>Available after entry</th></tr></thead><tbody id="historyBody"></tbody></table></div>
+  </section>
+
+  <section id="backup" class="panel hidden">
+    <h2>Backup & data safety</h2>
+    <p>Records are saved automatically in this browser on this device. Export a backup regularly and keep it somewhere safe.</p>
+    <div class="row"><button id="exportBackup">Download full backup (JSON)</button><button class="secondary" id="exportCsv">Download transaction history (CSV)</button><div class="field"><label for="importFile">Restore from a JSON backup</label><input id="importFile" type="file" accept=".json,application/json"></div></div>
+    <div class="notice">Important: browser data can be lost if site data is cleared, the browser is reset, or the device is changed. The opening balance is locked within this app, but this is not a tamper-proof accounting system. Keep external backups.</div>
+  </section>
+  <footer>Stock Register · Data stays in this browser unless you export a backup.</footer>
+</main>
+<script>
+const medicines = [
+["369","T. ACYCLOVIR 200 MG","General medicines"],["841","T. ALBENDAZOLE 400 MG","General medicines"],["777","T. ALUMINIUM HYDROXIDE 5 MG","General medicines"],["50","C. AMOXYCILLIN  250 MG","General medicines"],["819","T. AMOXY CLAVE  625 MG","General medicines"],["149","T. ASCORBIC ACID 100 MG","General medicines"],["746","T. AZITHROMYCIN 250 MG","General medicines"],["390","T. BISACODYL 5 MG","General medicines"],["837","T. CALCIUM CARBONATE WITH UIT D3 MG","General medicines"],["16","T. CALCIUM LACTATE 300 MG","General medicines"],["229","T. CEPHALEXINE 250 MG","General medicines"],["442","T. CETRIZINE 10 MG","General medicines"],["193","T. CHLORPHENIRAMINE MALEATE 4 MG","General medicines"],["231","T. CIPROFLOXACIN 500 MG","General medicines"],["4","T. COTRIMOXAZOLE  MG","General medicines"],["77","T. DEXAMETHASONE  0.5 MG","General medicines"],["252","T. DICLOFENAC SODIUM 50 MG","General medicines"],["964","T. DICYCLOMINE HCL  10 MG","General medicines"],["592","T. DISPAMOXYCILLIN 125 MG","General medicines"],["387","T. DOMPERIDONE 10 MG","General medicines"],["783","T. DOXYCYCLINE 100 MG","General medicines"],["55","T. ERYTHROMYCIN 250 MG","General medicines"],["497","T. FERROUS SULPHATE AND FOLIC ACID  MG","General medicines"],["708","T. FLUCONAZOLE 150 MG","General medicines"],["152","T. FOLIC ACID 5 MG","General medicines"],["73","T. GRISEOFULVIN 125 MG","General medicines"],["114","T. IBUPROFEN 200 MG","General medicines"],["509","T. LOPERAMIDE 2 MG","General medicines"],["7","T. METRONIDAZOLE 200 MG","General medicines"],["0","T. NORFLOXACIN IP 400 MG","General medicines"],["0","T. OMEPRAZOLE 20 MG","General medicines"],["2","T. PARACETAMOL  500 MG","General medicines"],["887","T. PARACETAMOL 650 MG","General medicines"],["331","T. POLYVITAMINS (MULTIVITAMINS)  MG","General medicines"],["721","T. PRAZOSIN HCL  2 MG","General medicines"],["79","T. PREDNISOLONE HCL 5 MG","General medicines"],["160","T. RANITIDINE 150 MG","General medicines"],["91","T. SALBUTAMOL SULPHATE 4 MG","General medicines"],["90","T. THEOPHYLLINE AND ETOPHYLLINE","General medicines"],["410","T. THYROXINE SODIUM","General medicines"],["18","T. VITAMIN B COMPLEX","General medicines"],["728","T. ZINC SULPHATE","General medicines"],["","T. BETAHISTAMINE","General medicines"],["G753","T. DUTASTERIDE AND TAMSULOSIN","General medicines"],["","T. PREGABALIN","General medicines"],["","C. GABAPENTIN","General medicines"],["","T. CINNARAZINE","General medicines"],
+["376","BETAMETHASONE VALERATE OINT","Liquid & semi-solid preparations"],["492","CETRIMIDE CREAM 0.5% W/W","Liquid & semi-solid preparations"],["449","CLOTRIMAZOLE 2% W/W CREAM","Liquid & semi-solid preparations"],["576","COMPOUND BENZOIC ACID OINT","Liquid & semi-solid preparations"],["510","DICLO GEL","Liquid & semi-solid preparations"],["587","POVIDONE IODINE 5% W/W","Liquid & semi-solid preparations"],["598","SILVER SULPHADIAZINE 1% W/W","Liquid & semi-solid preparations"],["728","ZINC CREAM","Liquid & semi-solid preparations"],["523E/D","CIPROFLOXACIN 0.3%","Liquid & semi-solid preparations"],["28E/D","GENTAMYCIN 0.3%","Liquid & semi-solid preparations"],["758E/D","TROPICAMIDE AND PHENYLEPHRINE","Liquid & semi-solid preparations"],["377","GUM/ORAL PREPARATION","Liquid & semi-solid preparations"],["571","LIQUID PARAFFIN","Liquid & semi-solid preparations"],["479","SUSP. ALBENDAZOLE 400 MG","Liquid & semi-solid preparations"],["4SUS","P. CO-TRIMOXAZOLE","Liquid & semi-solid preparations"],["36","ORS POWDER","Liquid & semi-solid preparations"],["","PEDIATRIC PARACETAMOL SYRUP 125 MG/ML","Liquid & semi-solid preparations"],["","DICYCLOMINE ORAL SOLUTION","Liquid & semi-solid preparations"],["","SALBUTAMOL SYRUP","Liquid & semi-solid preparations"],["","ONDANSETRON ORAL SOLUTION","Liquid & semi-solid preparations"],["","PHENIRAMINE SYRUP","Liquid & semi-solid preparations"],
+["39","T. CHLORPROMAZINE 100 MG","Psychiatric medicines"],["65","T. CHLORPROMAZINE 25 MG","Psychiatric medicines"],["41","T. DIAZEPAM 5 MG","Psychiatric medicines"],["10","T. TRIHEXYPHENIDYL 2 MG","Psychiatric medicines"],["41","T. LORAZEPAM 1.0 MG","Psychiatric medicines"],["169","T. AMITRIPTYLINE 25 MG","Psychiatric medicines"],["179","T. CARBAMAZEPINE 200 MG","Psychiatric medicines"],["41","T. CLONAZEPAM 0.5 MG","Psychiatric medicines"],["320","T. CLOZAPINE 25 MG","Psychiatric medicines"],["9","T. HALOPERIDOL 1.5 MG","Psychiatric medicines"],["70","T. LITHIUM 300 MG","Psychiatric medicines"],["179","T. THIORIDAZINE 25 MG","Psychiatric medicines"],["198","T. IMIPRAMINE 25 MG","Psychiatric medicines"],["388","T. LEVODOPA","Psychiatric medicines"],["286","T. LEVODOPA + CARBIDOPA 100 MG","Psychiatric medicines"],["949","T. LORAZEPAM 2 MG","Psychiatric medicines"],["795","T. OLANZAPINE 5 MG","Psychiatric medicines"],["72","T. PHENOBARBITONE 30 MG","Psychiatric medicines"],["180","T. PHENYTOIN SODIUM 100 MG","Psychiatric medicines"],["529","T. RISPERIDONE 2 MG","Psychiatric medicines"],["162","T. SODIUM VALPROATE 200 MG","Psychiatric medicines"],["78","T. TRIFLUOPERAZINE HYDRO. 2 MG","Psychiatric medicines"],["698","T. TRIHEXYPHENIDYL 5 MG","Psychiatric medicines"],["645","T. ESCITALOPRAM 10 MG","Psychiatric medicines"],["","T. FLUOXETINE 0.5 MG","Psychiatric medicines"],["","T. ALPRAZOLAM","Psychiatric medicines"],["","T. HALOPERIDOL 5 MG","Psychiatric medicines"],
+["735","T. AMLODIPINE 5 MG","Cardiac & diabetes medicines"],["723","T. ASPIRIN 150 MG","Cardiac & diabetes medicines"],["104","T. ATENOLOL 50 MG","Cardiac & diabetes medicines"],["704","T. ATORVASTATIN 10 MG","Cardiac & diabetes medicines"],["746","T. CLOPIDOGREL 75 MG","Cardiac & diabetes medicines"],["842","T. CHLORTHALIDONE 6.25 MG","Cardiac & diabetes medicines"],["259","T. ENALAPRIL MALEATE 2.25 MG","Cardiac & diabetes medicines"],["106","T. FRUSEMIDE 40 MG","Cardiac & diabetes medicines"],["85","T. ISOSORBIDE DINITRATE","Cardiac & diabetes medicines"],["826","T. LABETALOL 100 MG","Cardiac & diabetes medicines"],["385","T. SPIRONOLACTONE 25 MG","Cardiac & diabetes medicines"],["845","T. TELMISARTAN 40 MG","Cardiac & diabetes medicines"],["85","T. DIGOXIN 0.25 MG","Cardiac & diabetes medicines"],["589","T. GLIMEPIRIDE 1 MG","Cardiac & diabetes medicines"],["169","T. GLIPIZIDE 5 MG","Cardiac & diabetes medicines"],["24","T. GLIBENCLAMIDE 5 MG","Cardiac & diabetes medicines"],["168","T. METFORMIN 500 MG","Cardiac & diabetes medicines"],["712","T. NIFEDIPINE 10 MG","Cardiac & diabetes medicines"],["875","T. SITAGLIPTIN 50 MG","Cardiac & diabetes medicines"],["846","T. VILDAGLIPTIN","Cardiac & diabetes medicines"]
+].map((m,i)=>({id:"med_"+i,code:m[0],name:m[1],category:m[2]}));
+const KEY="hospitalStockRegister_v1";
+let state=load();
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.medicines)&&Array.isArray(x.transactions))return x}catch(e){}return {medicines:medicines.map(m=>({...m,opening:null,openingLocked:false})),transactions:[]}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function totals(id){let plus=0,minus=0;state.transactions.filter(t=>t.medId===id).forEach(t=>t.type==="in"?plus+=t.qty:minus+=t.qty);const med=state.medicines.find(m=>m.id===id);return {plus,minus,available:(med.opening??0)+plus-minus}}
+function fmt(n){return Number(n||0).toLocaleString("en-IN")}
+function options(id){return state.medicines.map(m=>`<option value="${m.id}" ${m.id===id?"selected":""}>${esc(m.name)}${m.code?" · "+esc(m.code):""}</option>`).join("")}
+function fillSelects(){const a=document.getElementById("openingMedicine"),b=document.getElementById("txnMedicine");const av=a.value,bv=b.value;a.innerHTML=options(av);b.innerHTML=options(bv)}
+function renderStock(){const q=document.getElementById("search").value.toLowerCase(),cat=document.getElementById("categoryFilter").value;const rows=state.medicines.filter(m=>(!cat||m.category===cat)&&(!q||(m.name+" "+m.code).toLowerCase().includes(q))).map(m=>{const t=totals(m.id);return `<tr><td>${esc(m.code||"—")}</td><td><b>${esc(m.name)}</b></td><td>${esc(m.category)}</td><td class="num">${m.opening===null?"—":fmt(m.opening)}</td><td class="num">${fmt(t.plus)}</td><td class="num">${fmt(t.minus)}</td><td class="num"><b>${fmt(t.available)}</b></td><td>${m.openingLocked?'<span class="pill">Locked</span>':'<span class="pill">Not set</span>'}</td></tr>`}).join("");document.getElementById("stockBody").innerHTML=rows||'<tr><td colspan="8" class="empty">No matching medicines.</td></tr>'}
+function renderOpening(){document.getElementById("openingBody").innerHTML=state.medicines.map(m=>`<tr><td>${esc(m.name)}</td><td>${m.opening===null?"Not entered":fmt(m.opening)}</td><td>${m.openingLocked?'<span class="pill">Saved & locked</span>':'<span class="pill">Pending</span>'}</td></tr>`).join("")}
+function renderHistory(){const q=document.getElementById("historySearch").value.toLowerCase(),d=document.getElementById("historyDate").value;const rows=[...state.transactions].reverse().filter(t=>{const m=state.medicines.find(x=>x.id===t.medId);return (!d||t.date.slice(0,10)===d)&&(!q||((m?.name||"")+" "+t.type+" "+(t.note||"")).toLowerCase().includes(q))}).map(t=>{const m=state.medicines.find(x=>x.id===t.medId);return `<tr><td>${new Date(t.date).toLocaleString("en-IN")}</td><td>${esc(m?.name||"Unknown item")}</td><td><span class="pill">${t.type==="in"?"Received (+)":"Issued (−)"}</span></td><td class="num">${fmt(t.qty)}</td><td>${esc(t.note||"—")}</td><td class="num">${fmt(t.balanceAfter)}</td></tr>`}).join("");document.getElementById("historyBody").innerHTML=rows||'<tr><td colspan="6" class="empty">No transactions found.</td></tr>'}
+function render(){fillSelects();renderStock();renderOpening();renderHistory();document.getElementById("itemCount").textContent=state.medicines.length;document.getElementById("totalStock").textContent=fmt(state.medicines.reduce((s,m)=>s+totals(m.id).available,0));document.getElementById("txnCount").textContent=state.transactions.length;document.getElementById("saveOpening").disabled=state.medicines.find(m=>m.id===document.getElementById("openingMedicine").value)?.openingLocked||false}
+document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>{x.classList.remove("active");x.classList.add("secondary")});btn.classList.add("active");btn.classList.remove("secondary");["stock","opening","transaction","history","backup"].forEach(id=>document.getElementById(id).classList.toggle("hidden",id!==btn.dataset.tab));}));
+document.getElementById("openingMedicine").addEventListener("change",render);
+document.getElementById("saveOpening").addEventListener("click",()=>{const m=state.medicines.find(x=>x.id===document.getElementById("openingMedicine").value),v=document.getElementById("openingQty").value;if(!m||m.openingLocked){alert("This opening balance is already locked.");return}if(v===""||!Number.isSafeInteger(Number(v))||Number(v)<0){alert("Enter a valid whole-number opening quantity.");return}if(!confirm(`Save opening balance ${v} for ${m.name}? It cannot be changed in this app.`))return;m.opening=Number(v);m.openingLocked=true;m.openingSavedAt=new Date().toISOString();document.getElementById("openingQty").value="";save();alert("Opening balance saved and locked.")});
+document.getElementById("saveTxn").addEventListener("click",()=>{const m=state.medicines.find(x=>x.id===document.getElementById("txnMedicine").value),type=document.getElementById("txnType").value,qty=Number(document.getElementById("txnQty").value),msg=document.getElementById("txnMessage");if(!m){alert("Choose a medicine.");return}if(!m.openingLocked){alert("Set and lock this medicine's opening balance before recording transactions.");return}if(!Number.isSafeInteger(qty)||qty<=0){alert("Enter a valid whole-number quantity greater than zero.");return}const before=totals(m.id).available;if(type==="out"&&qty>before){alert(`Insufficient stock. Available quantity: ${before}`);return}const after=before+(type==="in"?qty:-qty);state.transactions.push({id:"tx_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),medId:m.id,type,qty,note:document.getElementById("txnNote").value.trim(),date:new Date().toISOString(),balanceAfter:after});document.getElementById("txnQty").value="";document.getElementById("txnNote").value="";save();msg.textContent=`Saved. ${m.name} available stock: ${after}.`;msg.classList.remove("hidden");msg.classList.add("success")});
+["search","categoryFilter"].forEach(id=>document.getElementById(id).addEventListener("input",renderStock));
+["historySearch","historyDate"].forEach(id=>document.getElementById(id).addEventListener("input",renderHistory));
+function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+document.getElementById("exportBackup").addEventListener("click",()=>download("hospital-stock-backup-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify(state,null,2),"application/json"));
+document.getElementById("exportCsv").addEventListener("click",()=>{const rows=[["Date and time","Medicine","Code","Type","Quantity","Note","Available after transaction"]];state.transactions.forEach(t=>{const m=state.medicines.find(x=>x.id===t.medId);rows.push([new Date(t.date).toLocaleString("en-IN"),m?.name||"",m?.code||"",t.type==="in"?"Received":"Issued",t.qty,t.note||"",t.balanceAfter])});const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");download("stock-transactions.csv",csv,"text/csv;charset=utf-8")});
+document.getElementById("importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.medicines)||!Array.isArray(x.transactions)||!confirm("Restore this backup? Current browser data will be replaced."))return;const ids=new Set(x.medicines.map(m=>m.id));if(!x.transactions.every(t=>ids.has(t.medId)))throw new Error("Invalid medicine references");state=x;save();alert("Backup restored.")}catch(err){alert("Could not restore this file. Please choose a valid backup exported by this app.")}e.target.value=""});
+render();
+</script>
+  <center><button onclick="window.print()">Print Page</button></center>
+<center> Powered by Krishna Kumar </center>
+</body></html>
